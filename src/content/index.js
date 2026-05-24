@@ -88,33 +88,27 @@ async function shouldRun() {
     const { selectedText, element, adapter } = selectionState;
     if (!selectedText.trim() || !element || !adapter) return;
 
-    // Use the range frozen at selection time (already captured before button click
-    // cleared document.getSelection). Fall back to captureRange() for keyboard/menu triggers.
-    const savedRange = selectionState.range ?? captureRange();
-
-    // Get click position for tooltip placement
+    // Get anchor rect for smart tooltip positioning (above vs below)
     const sel = window.getSelection();
-    const rect = sel?.rangeCount > 0 ? sel.getRangeAt(0).getBoundingClientRect() : null;
+    const anchorRect = sel?.rangeCount > 0
+      ? sel.getRangeAt(0).getBoundingClientRect()
+      : element.getBoundingClientRect();
+
     const position = {
-      x: rect ? rect.left : 100,
-      y: rect ? rect.bottom : 100,
+      x: anchorRect ? anchorRect.left : 100,
+      y: anchorRect ? anchorRect.bottom : 100,
+      anchorRect,
     };
 
     tooltip.show({
       originalText: selectedText,
       styleId,
       position,
-      onAccept: (newText) => {
-        adapter.replaceSelection(element, newText, savedRange);
-      },
-      onReject: () => {},
       onRetry: (newStyleId) => {
         tooltip.show({
           originalText: selectedText,
           styleId: newStyleId,
           position,
-          onAccept: (nt) => adapter.replaceSelection(element, nt, savedRange),
-          onReject: () => {},
           onRetry: (sid) => triggerProofread(sid, selectionState),
         });
         startRequest(selectedText, newStyleId);

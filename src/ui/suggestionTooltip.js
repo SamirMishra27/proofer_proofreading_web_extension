@@ -12,11 +12,9 @@ const HOST_ID = "proofr-tooltip-host";
  * @typedef {Object} TooltipOptions
  * @property {string} originalText
  * @property {string} styleId
- * @property {{ x: number, y: number }} position        - Screen coordinates (pageX/pageY)
- * @property {(newText: string) => void} onAccept
- * @property {() => void} onReject
- * @property {(styleId: string) => void} onRetry        - Called with the style the user picked
- * @property {() => void} [onCancel]                    - Called when tooltip is dismissed without action
+ * @property {{ x: number, y: number, anchorRect?: DOMRect }} position - Screen coords + optional anchor rect for smart placement
+ * @property {(styleId: string) => void} onRetry  - Called with the style the user picked
+ * @property {() => void} [onCancel]              - Called when tooltip is dismissed without action
  */
 
 export class SuggestionTooltip {
@@ -123,8 +121,7 @@ export class SuggestionTooltip {
       <div class="proofr-style-row"></div>
       <div class="proofr-body"></div>
       <div class="proofr-footer">
-        <button class="proofr-btn proofr-btn-accept" disabled>Accept</button>
-        <button class="proofr-btn proofr-btn-reject">Reject</button>
+        <button class="proofr-btn proofr-btn-copy" disabled>Copy</button>
         <button class="proofr-btn proofr-btn-retry">Retry</button>
       </div>
     `;
@@ -179,25 +176,40 @@ export class SuggestionTooltip {
       </div>
     `;
 
-    // Enable accept button once we have a non-empty suggestion
-    const acceptBtn = this._shadow.querySelector(".proofr-btn-accept");
-    if (acceptBtn) {
-      acceptBtn.disabled = !suggestion || this._isStreaming;
+    // Enable copy button once streaming is done and we have a result
+    const copyBtn = this._shadow.querySelector(".proofr-btn-copy");
+    if (copyBtn) {
+      copyBtn.disabled = !suggestion || this._isStreaming;
     }
   }
 
   _wireFooter() {
     if (!this._shadow) return;
 
-    this._shadow.querySelector(".proofr-btn-accept")?.addEventListener("click", () => {
+    this._shadow.querySelector(".proofr-btn-copy")?.addEventListener("click", async () => {
       if (!this._suggestion) return;
-      this._options?.onAccept(this._suggestion);
-      this.dismiss();
-    });
-
-    this._shadow.querySelector(".proofr-btn-reject")?.addEventListener("click", () => {
-      this._options?.onReject();
-      this.dismiss();
+      const btn = this._shadow.querySelector(".proofr-btn-copy");
+      try {
+        await navigator.clipboard.writeText(this._suggestion);
+        if (btn) {
+          btn.textContent = "Copied ✓";
+          setTimeout(() => { if (btn) btn.textContent = "Copy"; }, 1800);
+        }
+      } catch {
+        // Clipboard API blocked — show the text selected so user can Ctrl+C
+        if (btn) {
+          btn.textContent = "Select text above";
+          setTimeout(() => { if (btn) btn.textContent = "Copy"; }, 2500);
+        }
+        const diffEl = this._shadow.querySelector(".proofr-diff");
+        if (diffEl) {
+          const range = document.createRange();
+          range.selectNodeContents(diffEl);
+          const sel = window.getSelection();
+          sel?.removeAllRanges();
+          sel?.addRange(range);
+        }
+      }
     });
 
     this._shadow.querySelector(".proofr-btn-retry")?.addEventListener("click", () => {
@@ -206,16 +218,59 @@ export class SuggestionTooltip {
     });
   }
 
-  _position({ x, y }) {
+  _position({ x, y, anchorRect }) {
     if (!this._host) return;
-    const OFFSET = 12;
-    const tooltipWidth = 380;
-    const left = Math.min(x, window.innerWidth - tooltipWidth - OFFSET);
-    const top = y + OFFSET;
 
-    this._host.style.left = `${Math.max(OFFSET, left)}px`;
-    this._host.style.top = `${top}px`;
+    const OFFSET = 10;
+    const TOOLTIP_WIDTH = 380;
+    const TOOLTIP_EST_HEIGHT = 280; // conservative estimate; used before paint
+
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+
+    // ── Horizontal: keep within viewport ────────────────────────────────────
+    const left = Math.min(
+      Math.max(OFFSET, x),
+      vw - TOOLTIP_WIDTH - OFFSET
+    );
+
+    // ── Vertical: prefer below anchor, flip above if not enough room ─────────
+    // Use anchorRect when available (more accurate than a single y point).
+    const anchorBottom = anchorRect ? anchorRect.bottom : y;
+    const anchorTop    = anchorRect ? anchorRect.top    : y;
+
+    const spaceBelow = vh - anchorBottom - OFFSET;
+    const spaceAbove = anchorTop - OFFSET;
+
+    let top;
+    if (spaceBelow >= TOOLTIP_EST_HEIGHT || spaceBelow >= spaceAbove) {
+      // Enough room below — show under the anchor
+      top = anchorBottom + OFFSET;
+    } else {
+      // Not enough room below — show above the anchor
+      top = anchorTop - TOOLTIP_EST_HEIGHT - OFFSET;
+    }
+
+    // After positioning, adjust if the tooltip overflows the bottom
+    // (e.g. real height is taller than estimate). We do a second pass via
+    // requestAnimationFrame once the element is painted.
+    this._host.style.left = `${left}px`;
+    this._host.style.top = `${Math.max(OFFSET, top)}px`;
     this._host.style.pointerEvents = "auto";
+
+    // Second-pass correction after the browser has painted the tooltip
+    requestAnimationFrame(() => {
+      if (!this._host) return;
+      const rect = this._host.getBoundingClientRect();
+      if (rect.bottom > vh - OFFSET) {
+        // Tooltip overflows bottom — push it up
+        const corrected = Math.max(OFFSET, vh - rect.height - OFFSET);
+        this._host.style.top = `${corrected}px`;
+      }
+      if (rect.top < OFFSET) {
+        this._host.style.top = `${OFFSET}px`;
+      }
+    });
   }
 
   _attachOutsideClickListener() {
@@ -392,11 +447,8 @@ const TOOLTIP_CSS = `
   }
   .proofr-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
-  .proofr-btn-accept { background: #7c3aed; color: #fff; border-color: #7c3aed; }
-  .proofr-btn-accept:not(:disabled):hover { background: #6d28d9; }
-
-  .proofr-btn-reject { background: #f9fafb; color: #374151; border-color: #e5e7eb; }
-  .proofr-btn-reject:hover { background: #fee2e2; border-color: #fca5a5; color: #b91c1c; }
+  .proofr-btn-copy { background: #7c3aed; color: #fff; border-color: #7c3aed; }
+  .proofr-btn-copy:not(:disabled):hover { background: #6d28d9; }
 
   .proofr-btn-retry { background: #f9fafb; color: #374151; border-color: #e5e7eb; }
   .proofr-btn-retry:hover { background: #ede9fe; border-color: #a78bfa; color: #7c3aed; }
