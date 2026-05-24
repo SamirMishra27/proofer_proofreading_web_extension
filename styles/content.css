@@ -1,0 +1,10 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+  The content.css file is compiled by Tailwind CLI and web-accessible.
+  All tooltip/floating button UI runs inside Shadow DOM and uses
+  inline <style> elements, so this file is intentionally minimal.
+  Add any page-level reset overrides here if needed in the future.
+*/

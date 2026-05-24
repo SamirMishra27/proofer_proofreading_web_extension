@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PROOFER Settings</title>
+  <link rel="stylesheet" href="../../dist/popup.css" />
+</head>
+<body class="bg-brand-bg text-gray-800 w-80 min-h-64 flex flex-col font-sans">
+
+  <!-- Header -->
+  <header class="flex items-center gap-3 px-4 py-3 border-b border-brand-purple-light bg-brand-purple-light">
+    <img src="../../icons/icon32.png" alt="PROOFER logo" class="w-7 h-7" />
+    <span class="font-bold text-brand-purple-dark tracking-widest text-sm uppercase">PROOFER</span>
+  </header>
+
+  <!-- Body -->
+  <main class="flex-1 px-4 py-3 space-y-4 overflow-y-auto">
+
+    <!-- Provider -->
+    <section>
+      <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1" for="provider">AI Provider</label>
+      <select id="provider" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-purple bg-white">
+        <option value="lmstudio">LM Studio</option>
+        <option value="ollama">Ollama</option>
+        <option value="gemini">Gemini API</option>
+        <option value="openai">OpenAI-compatible</option>
+      </select>
+    </section>
+
+    <!-- Base URL -->
+    <section>
+      <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1" for="baseUrl">Base URL</label>
+      <input id="baseUrl" type="url" placeholder="http://localhost:1234/v1"
+        class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-purple" />
+    </section>
+
+    <!-- API Key -->
+    <section id="apiKeySection">
+      <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1" for="apiKey">API Key</label>
+      <input id="apiKey" type="password" placeholder="sk-…"
+        class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-purple" />
+    </section>
+
+    <!-- Model -->
+    <section>
+      <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1" for="model">Model</label>
+      <div class="flex gap-2">
+        <input id="model" type="text" placeholder="Use &quot;Load&quot; to fetch available models"
+          class="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-purple" />
+        <button id="loadModelsBtn" type="button"
+          class="px-3 py-2 text-xs font-semibold rounded-lg bg-brand-purple-light text-brand-purple-dark border border-brand-purple hover:bg-brand-purple hover:text-white transition-colors">
+          Load
+        </button>
+      </div>
+      <select id="modelList" class="mt-1 w-full border border-gray-200 rounded-lg px-3 py-2 text-sm hidden focus:outline-none focus:ring-2 focus:ring-brand-purple bg-white">
+        <option value="">— Select a model —</option>
+      </select>
+    </section>
+
+    <!-- Test Connection -->
+    <section>
+      <button id="testBtn" type="button"
+        class="w-full py-2 rounded-lg bg-brand-purple text-white text-sm font-semibold hover:bg-brand-purple-dark transition-colors">
+        Test Connection
+      </button>
+      <p id="testResult" class="mt-1 text-xs text-center hidden"></p>
+    </section>
+
+    <!-- Advanced: Timeout -->
+    <section>
+      <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1" for="timeout">Timeout (ms)</label>
+      <input id="timeout" type="number" min="1000" max="300000" step="5000" placeholder="120000"
+        class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-purple" />
+    </section>
+
+    <!-- Streaming -->
+    <section class="flex items-center justify-between">
+      <label class="text-xs font-semibold text-gray-500 uppercase tracking-wide" for="streaming">Streaming</label>
+      <input id="streaming" type="checkbox" class="w-4 h-4 accent-brand-purple-dark" />
+    </section>
+
+    <!-- Disabled Domains -->
+    <section>
+      <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1" for="disabledDomains">
+        Disabled Domains
+      </label>
+      <textarea id="disabledDomains" rows="2" placeholder="example.com&#10;another.com (one per line)"
+        class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-purple resize-none"></textarea>
+    </section>
+
+    <!-- Exclusion Regex -->
+    <section>
+      <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1" for="exclusionRegex">
+        Exclusion Regex
+      </label>
+      <textarea id="exclusionRegex" rows="2" placeholder="^mail\. (one pattern per line)"
+        class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-purple resize-none"></textarea>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="px-4 py-2 border-t border-gray-100 text-center">
+    <span id="saveStatus" class="text-xs text-green-600 hidden">Saved ✓</span>
+    <p class="text-xs text-gray-400" id="footerText"></p>
+  </footer>
+
+  <script src="index.js" type="module"></script>
+</body>
+</html>
