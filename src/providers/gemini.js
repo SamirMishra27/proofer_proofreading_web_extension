@@ -74,7 +74,7 @@ export class GeminiProvider extends BaseProvider {
   }
 
   async *generateCompletion(config, prompt) {
-    const model = config.model;
+    const model = config.model || 'gemma-4-26b-a4b-it';
     if (!model) throw new Error("No model selected. Use \"Load\" in settings to pick a Gemini model.");
     const streaming = config.streaming ?? true;
 

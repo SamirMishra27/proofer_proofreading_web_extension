@@ -32,7 +32,7 @@ export class OllamaProvider extends BaseProvider {
 
   async *generateCompletion(config, prompt) {
     const body = {
-      model: config.model,
+      model: config.model || 'google/gemma-4-e2b',
       messages: [
         { role: "system", content: prompt.system },
         { role: "user", content: prompt.user },

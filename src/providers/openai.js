@@ -51,7 +51,7 @@ export class OpenAIProvider extends BaseProvider {
     const streaming = config.streaming && this.supportsStreaming();
 
     const body = {
-      model: config.model,
+      model: config.model || 'google/gemma-4-e2b',
       messages: [
         { role: "system", content: prompt.system },
         { role: "user", content: prompt.user },
