@@ -95,11 +95,14 @@ loadModelsBtn.addEventListener("click", async () => {
   loadModelsBtn.disabled = true;
   loadModelsBtn.textContent = "…";
   modelList.classList.add("hidden");
+  console.log("[Popup] Load models clicked");
 
   await persistSettings(); // Save first so background uses current settings
+  console.log("[Popup] Settings saved, sending LIST_MODELS to background...");
 
   try {
     const response = await chrome.runtime.sendMessage({ type: MSG.LIST_MODELS });
+    console.log("[Popup] LIST_MODELS response:", response);
     if (response?.ok && Array.isArray(response.models) && response.models.length > 0) {
       modelList.innerHTML = '<option value="">— Select a model —</option>';
       response.models.forEach((m) => {
@@ -111,9 +114,11 @@ loadModelsBtn.addEventListener("click", async () => {
       });
       modelList.classList.remove("hidden");
     } else {
+      console.warn("[Popup] LIST_MODELS failed or empty:", response);
       setTestResult(false, response?.error ?? "No models returned.");
     }
   } catch (err) {
+    console.error("[Popup] LIST_MODELS exception:", err);
     setTestResult(false, err.message ?? "Failed to list models.");
   } finally {
     loadModelsBtn.disabled = false;
@@ -134,13 +139,17 @@ testBtn.addEventListener("click", async () => {
   testBtn.disabled = true;
   testBtn.textContent = "Testing…";
   setTestResult(null, "");
+  console.log("[Popup] Test Connection clicked");
 
   await persistSettings();
+  console.log("[Popup] Settings saved, sending VALIDATE_CONNECTION to background...");
 
   try {
     const result = await chrome.runtime.sendMessage({ type: MSG.VALIDATE_CONNECTION });
+    console.log("[Popup] VALIDATE_CONNECTION response:", result);
     setTestResult(result?.ok, result?.error ?? "Connected successfully.");
   } catch (err) {
+    console.error("[Popup] VALIDATE_CONNECTION exception:", err);
     setTestResult(false, err.message ?? "Connection failed.");
   } finally {
     testBtn.disabled = false;

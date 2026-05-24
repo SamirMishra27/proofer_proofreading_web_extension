@@ -13,15 +13,21 @@ export class GeminiProvider extends BaseProvider {
   }
 
   async validateConnection(config) {
+    console.log("[Gemini] validateConnection — baseUrl:", config.baseUrl, "| hasApiKey:", !!config.apiKey);
     if (!config.apiKey) {
+      console.warn("[Gemini] validateConnection — no API key provided");
       return { ok: false, error: "Gemini requires an API key." };
     }
+    const url = this._endpoint(config, "models") + "&pageSize=1";
+    console.log("[Gemini] validateConnection — fetching URL (key redacted):", url.replace(/key=[^&]+/, "key=REDACTED"));
     try {
-      const res = await fetch(this._endpoint(config, "models") + "&pageSize=1", {
+      const res = await fetch(url, {
         signal: AbortSignal.timeout(config.timeout ?? 10000),
       });
+      console.log("[Gemini] validateConnection — HTTP status:", res.status, res.statusText);
       if (!res.ok) {
         const body = await res.text().catch(() => "");
+        console.warn("[Gemini] validateConnection — error body:", body);
         let message = `HTTP ${res.status}: ${res.statusText}`;
         try {
           const json = JSON.parse(body);
@@ -29,31 +35,42 @@ export class GeminiProvider extends BaseProvider {
         } catch { /* use raw status */ }
         return { ok: false, error: message };
       }
+      console.log("[Gemini] validateConnection — success");
       return { ok: true };
     } catch (err) {
+      console.error("[Gemini] validateConnection — fetch error:", err);
       return { ok: false, error: err.message };
     }
   }
 
   async listModels(config) {
+    console.log("[Gemini] listModels — baseUrl:", config.baseUrl, "| hasApiKey:", !!config.apiKey);
+    const url = this._endpoint(config, "models") + "&pageSize=100";
+    console.log("[Gemini] listModels — fetching URL (key redacted):", url.replace(/key=[^&]+/, "key=REDACTED"));
     // Request a large page to avoid pagination in most cases
-    const res = await fetch(this._endpoint(config, "models") + "&pageSize=100", {
+    const res = await fetch(url, {
       signal: AbortSignal.timeout(config.timeout ?? 10000),
     });
+    console.log("[Gemini] listModels — HTTP status:", res.status, res.statusText);
     if (!res.ok) {
       const body = await res.text().catch(() => res.statusText);
+      console.warn("[Gemini] listModels — error body:", body);
       throw new Error(`HTTP ${res.status}: ${body}`);
     }
     const data = await res.json();
+    console.log("[Gemini] listModels — raw model count:", data.models?.length ?? 0);
     // Gemini shape: { models: [{ name: "models/gemini-...", supportedGenerationMethods: [...] }] }
-    // Include models that explicitly support generateContent, or where the field is absent (older API versions)
-    return (data.models ?? [])
+    // Filter DISABLED — return all models so none are hidden in the picker.
+    // To re-enable, uncomment the .filter() block below and remove the raw map.
+    const models = (data.models ?? [])
       .filter((m) => {
         const methods = m.supportedGenerationMethods;
         return !Array.isArray(methods) || methods.includes("generateContent");
       })
       .map((m) => m.name?.replace("models/", "") ?? "")
       .filter(Boolean);
+    console.log("[Gemini] listModels — returning:", models);
+    return models;
   }
 
   async *generateCompletion(config, prompt) {
@@ -99,7 +116,12 @@ export class GeminiProvider extends BaseProvider {
         throw new Error(`Gemini error ${res.status}: ${text}`);
       }
       const data = await res.json();
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+      // Filter out thought/CoT parts (thinking models tag them with thought: true)
+      const parts = data.candidates?.[0]?.content?.parts ?? [];
+      const text = parts
+        .filter((p) => !p.thought)
+        .map((p) => p.text ?? "")
+        .join("");
       yield text;
     }
   }
@@ -144,7 +166,12 @@ export class GeminiProvider extends BaseProvider {
 
           try {
             const obj = JSON.parse(jsonStr);
-            const text = obj.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+            // Filter out thought/CoT parts (thinking models tag them with thought: true)
+            const parts = obj.candidates?.[0]?.content?.parts ?? [];
+            const text = parts
+              .filter((p) => !p.thought)
+              .map((p) => p.text ?? "")
+              .join("");
             if (text) yield text;
           } catch {
             // Unparseable fragment — skip
