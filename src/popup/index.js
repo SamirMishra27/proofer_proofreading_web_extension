@@ -92,13 +92,15 @@ function showSaveStatus() {
 // ── Load available models from provider ───────────────────────────────────
 
 loadModelsBtn.addEventListener("click", async () => {
+  await persistSettings(); // Save first so background uses current settings
+  console.log("[Popup] Settings saved, sending LIST_MODELS to background...");
+
+  return true; // Disable model loading for now
+
   loadModelsBtn.disabled = true;
   loadModelsBtn.textContent = "…";
   modelList.classList.add("hidden");
   console.log("[Popup] Load models clicked");
-
-  await persistSettings(); // Save first so background uses current settings
-  console.log("[Popup] Settings saved, sending LIST_MODELS to background...");
 
   try {
     const response = await chrome.runtime.sendMessage({ type: MSG.LIST_MODELS });
